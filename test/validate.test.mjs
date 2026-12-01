@@ -24,3 +24,10 @@ test('produto: gera slug, valida preços', () => {
   assert.deepEqual(parseProduct({ status: 'published' }, { partial: true }), { status: 'published' });
   assert.throws(() => parseProduct({ status: 'hack' }, { partial: true }));
 });
+
+test('SUPABASE_URL com caminho extra é normalizada', async () => {
+  const { supabaseOrigin } = await import('../lib/supabase.js');
+  assert.equal(supabaseOrigin('https://abc.supabase.co/rest/v1/'), 'https://abc.supabase.co');
+  assert.equal(supabaseOrigin(' https://abc.supabase.co '), 'https://abc.supabase.co');
+  assert.throws(() => supabaseOrigin('abc.supabase.co'));
+});
