@@ -15,7 +15,7 @@ export async function onRequestGet(context) {
   const { env } = context;
   const configured = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY);
   if (!configured) {
-    return json({ configured: false, store: DEFAULT_STORE, categories: [], user: null, turnstileSiteKey: null, payments: false });
+    return json({ configured: false, store: DEFAULT_STORE, categories: [], user: null, payments: false });
   }
   const db = createAdmin(env);
   const [settings, categories, session] = await Promise.all([
@@ -28,7 +28,6 @@ export async function onRequestGet(context) {
     store: { ...DEFAULT_STORE, ...(settings ? settings.value : {}) },
     categories,
     user: publicUser(session),
-    turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
     payments: Boolean(env.MP_ACCESS_TOKEN),
   });
 }
