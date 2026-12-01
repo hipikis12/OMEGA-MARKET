@@ -24,3 +24,14 @@ test('produto: gera slug, valida preços', () => {
   assert.deepEqual(parseProduct({ status: 'published' }, { partial: true }), { status: 'published' });
   assert.throws(() => parseProduct({ status: 'hack' }, { partial: true }));
 });
+
+test('CPF e nome completo', () => {
+  assert.equal(v.cpf('529.982.247-25'), '52998224725');
+  assert.equal(v.cpf('11144477735'), '11144477735');
+  assert.throws(() => v.cpf('529.982.247-26'));
+  assert.throws(() => v.cpf('000.000.000-00'));
+  assert.throws(() => v.cpf('1234'));
+  assert.equal(v.fullName('  João   da Silva '), 'João da Silva');
+  assert.throws(() => v.fullName('João'));
+  assert.throws(() => v.fullName('João <script>'));
+});
