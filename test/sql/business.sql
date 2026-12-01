@@ -83,13 +83,19 @@ begin
   raise notice 'business.sql: todos os testes passaram';
 end $$;
 
--- RLS: usuário anônimo só enxerga o catálogo publicado
+-- Permissões + RLS: anônimo só enxerga o catálogo publicado
+do $$ begin
+  assert not has_table_privilege('anon', 'public.orders', 'select'), 'anon sem acesso a pedidos';
+  assert not has_table_privilege('anon', 'public.license_keys', 'select'), 'anon sem acesso a licenças';
+  assert not has_table_privilege('anon', 'public.coupons', 'select'), 'anon sem acesso a cupons';
+  assert not has_table_privilege('authenticated', 'public.products', 'insert'), 'cliente não grava produtos';
+  assert has_table_privilege('service_role', 'public.settings', 'select'), 'backend lê settings';
+  assert has_function_privilege('service_role', 'public.create_order(uuid, uuid[], text, text)', 'execute'), 'backend cria pedido';
+  assert not has_function_privilege('anon', 'public.apply_payment(uuid, text, text, int, jsonb)', 'execute'), 'anon não aplica pagamento';
+end $$;
 set role anon;
 do $$ begin
   assert (select count(*) from products where status <> 'published') = 0, 'anon não vê rascunhos';
-  assert (select count(*) from orders) = 0, 'anon não vê pedidos';
-  assert (select count(*) from license_keys) = 0, 'anon não vê licenças';
-  assert (select count(*) from coupons) = 0, 'anon não vê cupons';
-  raise notice 'RLS: ok';
+  raise notice 'Permissões e RLS: ok';
 end $$;
 reset role;

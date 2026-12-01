@@ -24,7 +24,7 @@ test/                   verificações automáticas (rodam no GitHub Actions)
 
 ### 1. Supabase
 1. Crie um projeto em https://supabase.com (região **South America (São Paulo)**).
-2. Em **SQL Editor**, rode `supabase/migrations/0001_init.sql`. Para já começar com categorias prontas, rode também `supabase/seed.sql`.
+2. Em **SQL Editor**, rode `supabase/migrations/0001_init.sql` e depois `supabase/migrations/0002_grants.sql`. Para já começar com categorias prontas, rode também `supabase/seed.sql`.
 3. Em **Authentication › Sign In / Providers › Email**, deixe **Confirm email** ligado.
 4. Em **Authentication › URL Configuration**:
    - Site URL: `https://SEU-DOMINIO`
