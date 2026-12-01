@@ -1,17 +1,15 @@
-import { HttpError, clientIp, json, readJson, siteUrl } from '../../../lib/http.js';
+import { HttpError, json, readJson, siteUrl } from '../../../lib/http.js';
 import { createAuth } from '../../../lib/supabase.js';
 import { queueCookies, sessionCookies } from '../../../lib/auth.js';
-import { verifyTurnstile } from '../../../lib/turnstile.js';
 import * as v from '../../../lib/validate.js';
 
-// POST /api/auth/signup  { name, email, password, turnstile }
+// POST /api/auth/signup  { name, email, password }
 export async function onRequestPost(context) {
   const { request, env } = context;
   const body = await readJson(request);
   const name = v.str(body.name, 'nome', { min: 2, max: 80 });
   const email = v.email(body.email);
   const password = v.password(body.password);
-  await verifyTurnstile(env, body.turnstile, clientIp(request));
 
   const r = await createAuth(env).signUp(email, password, name, siteUrl(env, request) + '/conta-confirmada');
   if (!r.ok) {

@@ -83,30 +83,6 @@ async function busy(button, fn) {
 
 function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 
-// ---------------------------------------------------------------- Turnstile
-let turnstileLoading = null;
-async function mountTurnstile(container) {
-  const key = state.config && state.config.turnstileSiteKey;
-  if (!key || !container) return () => undefined;
-  if (!turnstileLoading) {
-    turnstileLoading = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      s.async = true; s.onload = resolve; s.onerror = reject;
-      document.head.append(s);
-    });
-  }
-  let token;
-  try {
-    await turnstileLoading;
-    const id = window.turnstile.render(container, { sitekey: key, theme: 'dark', language: 'pt-br', callback: (t) => { token = t; } });
-    return () => { const t = token; token = undefined; try { window.turnstile.reset(id); } catch { /* ignore */ } return t; };
-  } catch {
-    container.textContent = 'Não foi possível carregar a verificação anti-robô.';
-    return () => undefined;
-  }
-}
-
 // ---------------------------------------------------------------- navegação
 function renderNav() {
   const count = cart.read().length;
@@ -287,11 +263,10 @@ async function login(_, params) {
   main.innerHTML = authShell('Entrar na sua conta', `<form id="f" class="stack">
       <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
       <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
-      <div id="ts"></div><button class="btn btn-lg btn-block">Entrar</button></form>`,
+      <button class="btn btn-lg btn-block">Entrar</button></form>`,
     `<a href="#/recuperar">Esqueci minha senha</a><span>Novo por aqui? <a href="#/cadastro${back ? '?volta=' + encodeURIComponent(back) : ''}">Criar conta</a></span>`);
-  const token = await mountTurnstile($('#ts'));
   $('#f').onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
-    const r = await api('auth/login', { method: 'POST', body: { ...formData(e.target), turnstile: token() } });
+    const r = await api('auth/login', { method: 'POST', body: formData(e.target) });
     state.user = r.user; renderNav(); toast('Bem-vindo(a) de volta!');
     location.hash = back && back.startsWith('#/') ? back : '#/biblioteca';
   }); };
@@ -304,11 +279,10 @@ async function signup(_, params) {
       <label>Nome<input name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
       <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
       <label>Senha <small class="muted">(mín. 10 caracteres, letras e números)</small><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-      <div id="ts"></div><button class="btn btn-lg btn-block">Criar conta</button></form>`,
+      <button class="btn btn-lg btn-block">Criar conta</button></form>`,
     `<span>Já tem conta? <a href="#/entrar">Entrar</a></span>`);
-  const token = await mountTurnstile($('#ts'));
   $('#f').onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
-    const r = await api('auth/signup', { method: 'POST', body: { ...formData(e.target), turnstile: token() } });
+    const r = await api('auth/signup', { method: 'POST', body: formData(e.target) });
     if (r.confirmed) { const me = await api('auth/me'); state.user = me.user; renderNav(); toast('Conta criada!'); location.hash = back && back.startsWith('#/') ? back : '#/'; }
     else main.innerHTML = authShell('Confirme seu e-mail', `<p class="lead">${esc(r.message)}</p>`, '<a href="#/entrar">Ir para o login</a>');
   }); };
@@ -316,10 +290,9 @@ async function signup(_, params) {
 
 async function recover() {
   setTitle('Recuperar senha');
-  main.innerHTML = authShell('Recuperar senha', `<form id="f" class="stack"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><div id="ts"></div><button class="btn btn-lg btn-block">Enviar link</button></form>`, '<a href="#/entrar">Voltar</a>');
-  const token = await mountTurnstile($('#ts'));
+  main.innerHTML = authShell('Recuperar senha', `<form id="f" class="stack"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><button class="btn btn-lg btn-block">Enviar link</button></form>`, '<a href="#/entrar">Voltar</a>');
   $('#f').onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
-    const r = await api('auth/recover', { method: 'POST', body: { ...formData(e.target), turnstile: token() } });
+    const r = await api('auth/recover', { method: 'POST', body: formData(e.target) });
     main.innerHTML = authShell('Verifique seu e-mail', `<p class="lead">${esc(r.message)}</p>`, '<a href="#/entrar">Voltar ao login</a>');
   }); };
 }

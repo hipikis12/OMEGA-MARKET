@@ -48,7 +48,6 @@ test/                   verificações automáticas (rodam no GitHub Actions)
 | `SUPABASE_SECRET_KEY` | secret (ou service_role) key |
 | `MP_ACCESS_TOKEN` | Access Token de produção (`APP_USR-...`) |
 | `MP_WEBHOOK_SECRET` | assinatura secreta do webhook (passo 3) |
-| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | passo 4 |
 
 4. Em **Custom domains**, adicione o seu domínio.
 
@@ -64,7 +63,6 @@ test/                   verificações automáticas (rodam no GitHub Actions)
 ### 4. Segurança da Cloudflare (recomendado)
 No painel do domínio:
 - **SSL/TLS:** modo *Full (strict)*, **Always Use HTTPS** ligado, **Minimum TLS 1.2** e **HSTS** ligado (o `_headers` já envia HSTS).
-- **Turnstile:** crie um widget para o domínio e cadastre as duas chaves. Ele protege cadastro, login e recuperação de senha.
 - **Security › Bots:** ligue o **Bot Fight Mode**.
 - **Security › WAF › Rate limiting rules**:
   - `URI Path starts with /api/auth/` → 10 requisições por minuto por IP → *Block* por 10 minutos

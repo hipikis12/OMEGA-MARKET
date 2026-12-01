@@ -25,7 +25,7 @@ O código original está preservado no commit inicial do `main` (5.8.0-RC). Esta
 Navegador (SPA estática em /public)
    │  fetch /api/*  (cookies HttpOnly, mesma origem)
    ▼
-Cloudflare Pages Functions (/functions/api)  ── WAF, Turnstile, DDoS, TLS da Cloudflare
+Cloudflare Pages Functions (/functions/api)  ── WAF, DDoS, TLS da Cloudflare
    │  chave secreta (nunca vai ao navegador)
    ├──► Supabase Postgres (RLS + funções SQL atômicas)
    ├──► Supabase Auth (cadastro, login, recuperação de senha)
@@ -63,7 +63,7 @@ Cloudflare Pages Functions (/functions/api)  ── WAF, Turnstile, DDoS, TLS da
 | Reembolso fictício | ✅ estorno/chargeback real revoga o acesso |
 | Painel admin | ✅ painel, produtos, arquivos, capas, licenças, pedidos, cupons, vitrine |
 | Recuperação de senha | ✅ via Supabase Auth |
-| Bloqueio de força bruta | ✅ Turnstile + rate limit do Supabase Auth + regras da Cloudflare |
+| Bloqueio de força bruta | ✅ rate limit do Supabase Auth + regras de rate limiting da Cloudflare |
 
 ## 4. Testes
 - `npm test`: 17 testes Node (assinatura do webhook, montagem da preferência, validações, CSRF, checkout, webhook, download, permissões de admin e renovação de sessão), com `fetch` simulado.
