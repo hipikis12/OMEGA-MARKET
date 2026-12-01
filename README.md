@@ -97,7 +97,7 @@ npm test                         # verificações automáticas
 ```
 
 ## Como o pagamento funciona
-1. O cliente clica em **Pagar** e `/api/checkout` chama `create_order` no banco. Preço, cupom e total são calculados lá, numa transação, com chave de idempotência.
+1. O cliente clica em **Finalizar compra** e informa nome completo e CPF (a cada compra; os dados vão só para o Mercado Pago e não são gravados no banco). Em seguida, `/api/checkout` chama `create_order` no banco. Preço, cupom e total são calculados lá, numa transação, com chave de idempotência.
 2. A Function cria a preferência do Checkout Pro com `external_reference = id do pedido` e redireciona o cliente ao Mercado Pago.
 3. O Mercado Pago chama `/api/webhooks/mercadopago`. A assinatura é verificada e o pagamento é **reconsultado na API**. Valor, moeda e referência são conferidos, e `apply_payment` atualiza o pedido de forma idempotente, atribuindo as licenças.
 4. Ao voltar para a loja, a página do pedido também consulta o Mercado Pago, caso o webhook atrase.

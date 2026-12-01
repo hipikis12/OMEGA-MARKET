@@ -46,7 +46,7 @@ test('checkout cria pedido no banco e preferência no Mercado Pago', async () =>
     ['POST', /api\.mercadopago\.com\/checkout\/preferences$/, () => ({ body: { id: 'pref-1', init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-1', sandbox_init_point: 'https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-1' } })],
     ['PATCH', /\/rest\/v1\/orders\?id=eq\./, () => ({ body: [{}] })],
   ]);
-  const r = await run(checkout.onRequestPost, { method: 'POST', body: { ids: [PROD], coupon: '', key: ORDER }, headers: SESSION });
+  const r = await run(checkout.onRequestPost, { method: 'POST', body: { ids: [PROD], coupon: '', key: ORDER, payer: { name: 'Ana  Maria Souza', cpf: '529.982.247-25' } }, headers: SESSION });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.match(r.json.url, /^https:\/\/www\.mercadopago\.com\.br\//);
   const rpc = calls.find((c) => c.url.endsWith('/rpc/create_order'));
@@ -55,6 +55,16 @@ test('checkout cria pedido no banco e preferência no Mercado Pago', async () =>
   assert.equal(pref.init.headers['x-idempotency-key'], ORDER);
   assert.equal(pref.body.items[0].unit_price, 97.9);
   assert.equal(pref.body.payer.email, 'ana@x.com');
+  assert.deepEqual(pref.body.payer, { email: 'ana@x.com', name: 'Ana', surname: 'Maria Souza', identification: { type: 'CPF', number: '52998224725' } });
+  assert.ok(!JSON.stringify(calls.filter((c) => c.url.includes('supabase'))).includes('52998224725'), 'CPF não vai para o banco');
+});
+
+test('checkout exige nome completo e CPF válido', async () => {
+  mockFetch(authRoutes());
+  for (const payer of [undefined, { name: 'Ana', cpf: '52998224725' }, { name: 'Ana Souza', cpf: '11111111111' }, { name: 'Ana Souza', cpf: '52998224724' }]) {
+    const r = await run(checkout.onRequestPost, { method: 'POST', body: { ids: [PROD], key: ORDER, payer }, headers: SESSION });
+    assert.equal(r.status, 400, JSON.stringify(payer));
+  }
 });
 
 test('webhook: assinatura inválida é rejeitada sem consultar nada', async () => {
