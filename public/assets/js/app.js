@@ -245,6 +245,16 @@ async function product([slug]) {
 }
 
 let checkoutKey = null;
+let checkoutFingerprint = null;
+function validCpf(d) {
+  if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+  for (const len of [9, 10]) {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(d[i]) * (len + 1 - i);
+    if (((sum * 10) % 11) % 10 !== Number(d[len])) return false;
+  }
+  return true;
+}
 async function cartView() {
   setTitle('Carrinho');
   const items = cart.read();
@@ -261,18 +271,51 @@ async function cartView() {
     $('#summary').innerHTML = `<h2 class="h3">Resumo</h2>
       <form id="coupon-form" class="inline"><input name="coupon" placeholder="Cupom de desconto" value="${esc(q.coupon ? q.coupon.code : '')}" maxlength="30" aria-label="Cupom"><button class="btn btn-ghost btn-sm">Aplicar</button></form>
       <dl><dt>Subtotal</dt><dd>${money(q.subtotal_cents)}</dd>${q.discount_cents ? `<dt>Desconto ${esc(q.coupon.code)} (${q.coupon.percent}%)</dt><dd class="ok">− ${money(q.discount_cents)}</dd>` : ''}<dt class="total">Total</dt><dd class="total">${money(q.total_cents)}</dd></dl>
-      ${state.config.payments ? `<button class="btn btn-lg btn-block" id="pay">${state.user ? 'Pagar com Mercado Pago' : 'Entrar e pagar'}</button>` : '<p class="notice">Pagamentos ainda não configurados nesta loja.</p>'}
+      ${state.config.payments ? `<button class="btn btn-lg btn-block" id="pay">${state.user ? 'Finalizar compra' : 'Entrar e finalizar'}</button>` : '<p class="notice">Pagamentos ainda não configurados nesta loja.</p>'}
       <p class="muted small center">🔒 Você será levado ao ambiente seguro do Mercado Pago.</p>`;
     main.querySelectorAll('[data-remove]').forEach((b) => { b.onclick = () => { cart.remove(b.dataset.remove); checkoutKey = null; refresh(); }; });
     $('#coupon-form').onsubmit = (e) => { e.preventDefault(); coupon = formData(e.target).coupon.trim(); sessionStorage.setItem('omega-coupon', coupon); checkoutKey = null; refresh(); };
     const pay = $('#pay');
-    if (pay) pay.onclick = () => busy(pay, async () => {
+    if (pay) pay.onclick = () => {
       if (!state.user) { location.hash = '#/entrar?volta=' + encodeURIComponent('#/carrinho'); return; }
+      payerStep(q);
+    };
+  }
+
+  // Etapa final: nome completo e CPF a cada compra. Os dados vão só para o
+  // Mercado Pago e não ficam salvos no navegador nem no banco da loja.
+  function payerStep(q) {
+    const box = $('#summary');
+    box.innerHTML = `<h2 class="h3">Dados do comprador</h2>
+      <p class="muted small">Exigidos pelo Mercado Pago para emitir o pagamento.</p>
+      <form id="payer-form" class="stack" novalidate>
+        <label>Nome completo<input name="name" autocomplete="name" maxlength="100" required value="${esc(state.user.name || '')}"></label>
+        <label>CPF<input name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label>
+        <dl><dt class="total">Total</dt><dd class="total">${money(q.total_cents)}</dd></dl>
+        <button class="btn btn-lg btn-block">Ir para o pagamento</button>
+        <button type="button" class="btn btn-ghost btn-block" id="payer-back">Voltar</button>
+      </form>
+      <p class="muted small center">🔒 Pagamento em ambiente seguro do Mercado Pago.</p>`;
+    const f = $('#payer-form');
+    const cpfInput = f.elements.cpf;
+    cpfInput.oninput = () => {
+      const d = cpfInput.value.replace(/\D/g, '').slice(0, 11);
+      cpfInput.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+    };
+    $('#payer-back').onclick = () => refresh();
+    f.elements.name.focus();
+    f.onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+      const name = f.elements.name.value.trim().replace(/\s+/g, ' ');
+      const cpf = cpfInput.value.replace(/\D/g, '');
+      if (name.split(' ').length < 2) throw new Error('Informe nome e sobrenome');
+      if (!validCpf(cpf)) throw new Error('CPF inválido');
+      const fp = JSON.stringify([q.items.map((p) => p.id), coupon, name, cpf]);
+      if (fp !== checkoutFingerprint) { checkoutKey = null; checkoutFingerprint = fp; }
       checkoutKey = checkoutKey || crypto.randomUUID();
-      const r = await api('checkout', { method: 'POST', body: { ids: q.items.map((p) => p.id), coupon, key: checkoutKey } });
+      const r = await api('checkout', { method: 'POST', body: { ids: q.items.map((p) => p.id), coupon, key: checkoutKey, payer: { name, cpf } } });
       sessionStorage.setItem('omega-last-order', r.order_id);
       location.href = r.url;
-    });
+    }); };
   }
   await refresh();
 }
