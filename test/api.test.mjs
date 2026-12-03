@@ -41,6 +41,7 @@ test('checkout exige login', async () => {
 test('checkout cria pedido no banco e preferência no Mercado Pago', async () => {
   const calls = mockFetch([
     ...authRoutes(),
+    ['GET', /\/rest\/v1\/orders\?/, () => ({ body: [] })],
     ['POST', /\/rest\/v1\/rpc\/create_order$/, () => ({ body: { id: ORDER, status: 'pending', total_cents: 9790, discount_cents: 0, mp_init_point: null } })],
     ['GET', /\/rest\/v1\/order_items\?/, () => ({ body: [{ product_id: PROD, title: 'Kit UI', price_cents: 9790 }] })],
     ['POST', /api\.mercadopago\.com\/checkout\/preferences$/, () => ({ body: { id: 'pref-1', init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-1', sandbox_init_point: 'https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-1' } })],
@@ -57,6 +58,23 @@ test('checkout cria pedido no banco e preferência no Mercado Pago', async () =>
   assert.equal(pref.body.payer.email, 'ana@x.com');
   assert.deepEqual(pref.body.payer, { email: 'ana@x.com', name: 'Ana', surname: 'Maria Souza', identification: { type: 'CPF', number: '52998224725' } });
   assert.ok(!JSON.stringify(calls.filter((c) => c.url.includes('supabase'))).includes('52998224725'), 'CPF não vai para o banco');
+});
+
+test('checkout bloqueia o 6º pedido em aberto, mas deixa repetir o mesmo', async () => {
+  let existing = [];
+  const calls = mockFetch([
+    ...authRoutes(),
+    ['GET', /\/rest\/v1\/orders\?select=id&user_id=.*idempotency_key/, () => ({ body: existing })],
+    ['GET', /\/rest\/v1\/orders\?select=id&user_id=.*status=eq\.pending/, () => ({ body: [1, 2, 3, 4, 5].map((i) => ({ id: String(i) })) })],
+    ['POST', /\/rpc\/create_order$/, () => ({ body: { id: ORDER, status: 'pending', total_cents: 100, discount_cents: 0, mp_init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=x' } })],
+  ]);
+  const body = { ids: [PROD], key: ORDER, payer: { name: 'Ana Souza', cpf: '52998224725' } };
+  let r = await run(checkout.onRequestPost, { method: 'POST', body, headers: SESSION });
+  assert.equal(r.status, 429);
+  assert.ok(!calls.some((c) => c.url.includes('create_order')));
+  existing = [{ id: ORDER }];
+  r = await run(checkout.onRequestPost, { method: 'POST', body, headers: SESSION });
+  assert.equal(r.status, 200);
 });
 
 test('checkout exige nome completo e CPF válido', async () => {

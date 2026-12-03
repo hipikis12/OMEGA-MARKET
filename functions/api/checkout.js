@@ -21,6 +21,16 @@ export async function onRequestPost(context) {
   const mp = mpClient(env); // falha cedo se o Mercado Pago não estiver configurado
 
   const db = createAdmin(env);
+  // Evita acúmulo de cobranças abertas: no máximo 5 pedidos aguardando
+  // pagamento nas últimas 48 h (repetir o mesmo pedido continua liberado).
+  const same = await db.selectOne(`orders?select=id&${eq('user_id', user.id)}&${eq('idempotency_key', key)}`);
+  if (!same) {
+    const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+    const open = await db.select(`orders?select=id&${eq('user_id', user.id)}&status=eq.pending&created_at=gte.${encodeURIComponent(since)}&limit=5`);
+    if (open.length >= 5) {
+      throw new HttpError(429, 'Você já tem pedidos aguardando pagamento. Conclua um deles em Meus pedidos ou aguarde.', 'too_many_open');
+    }
+  }
   const order = await db.rpc('create_order', { p_user: user.id, p_product_ids: ids, p_coupon: coupon, p_key: key });
   if (order.status !== 'pending') throw new HttpError(409, 'Este pedido já foi processado', 'order_closed');
   if (order.mp_init_point) return json({ order_id: order.id, url: order.mp_init_point });

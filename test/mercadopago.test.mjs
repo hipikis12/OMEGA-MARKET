@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPreference, hmacHex, verifyWebhookSignature, toCents } from '../lib/mercadopago.js';
+import { buildPreference, hmacHex, mpDate, verifyWebhookSignature, toCents } from '../lib/mercadopago.js';
 
 test('assinatura do webhook: aceita válida e rejeita adulterada', async () => {
   const secret = 'abc';
@@ -35,4 +35,12 @@ test('preferência: soma dos itens é igual ao total do pedido', () => {
 test('toCents evita erro de ponto flutuante', () => {
   assert.equal(toCents(160.02), 16002);
   assert.equal(toCents(0.1 + 0.2), 30);
+});
+
+test('datas de validade no formato aceito pelo Mercado Pago (-03:00)', () => {
+  assert.equal(mpDate(Date.UTC(2026, 11, 3, 15, 47, 0, 0)), '2026-12-03T12:47:00.000-03:00');
+  assert.equal(mpDate(Date.UTC(2026, 0, 1, 1, 0, 0, 0)), '2025-12-31T22:00:00.000-03:00');
+  const pref = buildPreference({ order: { id: 'o', total_cents: 100, discount_cents: 0 }, items: [{ product_id: 'p', title: 'A', price_cents: 100 }], payerEmail: 'a@x.com', site: 'https://s' });
+  for (const k of ['expiration_date_from', 'expiration_date_to']) assert.match(pref[k], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}-03:00$/);
+  assert.ok(new Date(pref.expiration_date_from) < new Date() && new Date(pref.expiration_date_to) > new Date());
 });
